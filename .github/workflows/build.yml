@@ -1,0 +1,39 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Arrange project
+        run: |
+          mkdir -p app/src/main/java/com/example/tvlauncher app/src/main/assets app/src/main/res/drawable
+          mv MainActivity.kt app/src/main/java/com/example/tvlauncher/
+          mv AndroidManifest.xml app/src/main/
+          mv banner.xml app/src/main/res/drawable/
+          mv launcher.html bridge.js app/src/main/assets/
+          mv app-build.gradle app/build.gradle
+      - name: Accept licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+      - name: Check APK exists
+        run: ls -la app/build/outputs/apk/debug/
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: TV Launcher build ${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
